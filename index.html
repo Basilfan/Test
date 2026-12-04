@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry Watch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f4f7;--surface:#fff;--ink:#16202a;--muted:#5b6978;--line:#d6dde4;--accent:#1d5fc0;--accent-ink:#fff;
+--expired:#b3261e;--critical:#d1470d;--soon:#b87d08;--warning:#6f8f22;--ok:#2a8a68;--unknown:#7d8995;--track:#e4e9ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--surface:#18212a;--ink:#e6ebf0;--muted:#97a4b1;--line:#2b3743;--accent:#6aa3f0;--accent-ink:#0b1520;
+--expired:#f0776f;--critical:#f08a55;--soon:#e0b04a;--warning:#a5c765;--ok:#5cc7a0;--unknown:#8d99a5;--track:#24303b}}
+:root[data-theme="dark"]{--bg:#10161c;--surface:#18212a;--ink:#e6ebf0;--muted:#97a4b1;--line:#2b3743;--accent:#6aa3f0;--accent-ink:#0b1520;
+--expired:#f0776f;--critical:#f08a55;--soon:#e0b04a;--warning:#a5c765;--ok:#5cc7a0;--unknown:#8d99a5;--track:#24303b}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.lede{margin:0 0 22px;color:var(--muted);max-width:62ch}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+.chip b{font-size:20px;font-weight:600}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--c,var(--muted))}
+.bar-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+input[type=search],input[type=date],textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input[type=search]{flex:1;min-width:180px}
+button{font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 13px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-bottom:16px}
+summary{cursor:pointer;font-weight:500}
+textarea{width:100%;min-height:120px;margin:10px 0;resize:vertical}
+.hint{color:var(--muted);font-size:13px;margin:6px 0}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap}
+#msg{min-height:22px;color:var(--muted);font-size:13px;margin:8px 0}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{font-weight:500;color:var(--muted);text-align:left;font-size:13px;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.st{white-space:nowrap}
+.st b{display:block;font-size:18px;font-weight:600;color:var(--c)}
+.st span{font-size:13px;color:var(--c)}
+.nm{font-weight:500}
+.sub{color:var(--muted);font-size:13px}
+.note{color:var(--muted);font-size:12px;margin-top:3px;max-width:230px}
+.runway{width:28%}
+.track{height:10px;border-radius:5px;background:var(--track);overflow:hidden}
+.track div{height:100%;border-radius:5px;background:var(--c)}
+.track.exp div{background:repeating-linear-gradient(45deg,var(--c),var(--c) 5px,transparent 5px,transparent 9px)}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px}
+.del{border:0;background:none;color:var(--muted);padding:4px 8px;font-size:18px;line-height:1}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.s-expired{--c:var(--expired)}.s-critical{--c:var(--critical)}.s-soon{--c:var(--soon)}.s-warning{--c:var(--warning)}.s-ok{--c:var(--ok)}.s-unknown{--c:var(--unknown)}
+@media (prefers-reduced-motion:no-preference){.track div{transition:width .3s}}
+</style>
+</head>
+<body>
+<main>
+<h1>Expiry Watch</h1>
+<p class="lede">Track when your domains and website plans run out. Domain dates are looked up from public registry records; anything the registry doesn’t publish, you can enter by hand. Everything is stored in this browser only.</p>
+
+<div class="counts" id="counts" role="group" aria-label="Filter by status"></div>
+
+<details id="addbox">
+  <summary>Add or import</summary>
+  <textarea id="paste" aria-label="Domains to add" placeholder="One domain per line, or paste CSV with the header: name,type,domain,renewal_date,client,notes"></textarea>
+  <div class="row-actions">
+    <button class="primary" id="add">Add and look up</button>
+    <button id="file">Import CSV file</button>
+    <input type="file" id="fileinput" accept=".csv,text/csv" hidden>
+  </div>
+  <p class="hint">For website plans, use type <em>site</em> and fill in renewal_date (YYYY-MM-DD). A renewal_date on a domain row overrides the lookup.</p>
+</details>
+
+<div class="bar-tools">
+  <input type="search" id="q" placeholder="Search name, domain or client" aria-label="Search">
+  <button id="refresh">Refresh lookups</button>
+  <button id="export">Export CSV</button>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<div class="wrap"><table>
+  <thead><tr><th>Status</th><th>Name</th><th>Client</th><th>Expires</th><th>Time left (next 12 months)</th><th><span class="sr" style="position:absolute;left:-9999px">Remove</span></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+</main>
+
+<script>
+(function(){
+var KEY="expiry-watch:v1", STALE_MS=24*3600*1000;
+var items=[], filter="all", bootstrap=null, busy=0;
+var $=function(id){return document.getElementById(id)};
+var LABEL={expired:"Expired",critical:"Within 7 days",soon:"Within 30 days",warning:"Within 60 days",ok:"More than 60 days",unknown:"No date"};
+var ORDER=["expired","critical","soon","warning","ok","unknown"];
+
+function load(){try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(){return Math.random().toString(36).slice(2,10)}
+function expiryOf(it){return it.manual||it.expiry||""}
+function daysLeft(it){var e=expiryOf(it);if(!e)return null;var d=new Date(e+"T00:00:00");if(isNaN(d))return null;var t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5)}
+function statusOf(d){if(d===null)return"unknown";if(d<0)return"expired";if(d<=7)return"critical";if(d<=30)return"soon";if(d<=60)return"warning";return"ok"}
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  var rows=[],row=[],cur="",q=false;
+  for(var i=0;i<text.length;i++){var c=text[i];
+    if(q){if(c=='"'){if(text[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c=='"')q=true;
+    else if(c==","){row.push(cur);cur=""}
+    else if(c=="\n"||c=="\r"){if(c=="\r"&&text[i+1]=="\n")i++;row.push(cur);cur="";if(row.some(function(x){return x.trim()}))rows.push(row);row=[]}
+    else cur+=c}
+  row.push(cur);if(row.some(function(x){return x.trim()}))rows.push(row);return rows}
+function cleanDomain(s){return s.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/[\/?#].*$/,"")}
+function importText(text){
+  var added=0,list=[];
+  var first=text.split(/\r?\n/)[0].toLowerCase();
+  if(first.indexOf(",")>-1&&first.indexOf("domain")>-1){
+    var rows=parseCSV(text),h=rows.shift().map(function(x){return x.trim().toLowerCase()});
+    rows.forEach(function(r){var o={};h.forEach(function(k,i){o[k]=(r[i]||"").trim()});list.push(o)})
+  }else{
+    text.split(/[\r\n,;\s]+/).forEach(function(s){if(s.trim())list.push({domain:s})})
+  }
+  list.forEach(function(o){
+    var type=(o.type||"domain").toLowerCase()==="site"?"site":"domain";
+    var dom=cleanDomain(o.domain||"");
+    var date=/^\d{4}-\d{2}-\d{2}/.test(o.renewal_date||"")?o.renewal_date.slice(0,10):"";
+    if(!dom&&!o.name)return;
+    if(dom&&type==="domain"&&items.some(function(x){return x.type==="domain"&&x.domain===dom})){
+      var ex=items.filter(function(x){return x.type==="domain"&&x.domain===dom})[0];
+      if(date)ex.manual=date;return}
+    items.push({id:uid(),name:o.name||dom,type:type,domain:dom,client:o.client||"",notes:o.notes||"",manual:date,expiry:"",error:"",checked:0});added++});
+  save();render();return added}
+
+/* ---------- RDAP lookup ---------- */
+function getBootstrap(){
+  if(bootstrap)return Promise.resolve(bootstrap);
+  return fetch("https://data.iana.org/rdap/dns.json").then(function(r){return r.json()}).then(function(d){
+    var m={};d.services.forEach(function(s){s[0].forEach(function(t){m[t.toLowerCase()]=s[1][0]})});bootstrap=m;return m})}
+function lookup(it){
+  var tld=it.domain.split(".").pop();
+  return getBootstrap().then(function(m){
+    var base=m[tld];if(!base){it.error="No registry lookup available for ."+tld;return}
+    return fetch(base.replace(/\/?$/,"/")+"domain/"+it.domain,{headers:{Accept:"application/rdap+json"}}).then(function(r){
+      if(r.status===404){it.error="Domain not found";return}
+      if(!r.ok){it.error="Registry replied "+r.status;return}
+      return r.json().then(function(d){
+        var ev=(d.events||[]).filter(function(e){return(e.eventAction||"").toLowerCase()==="expiration"})[0];
+        if(ev){it.expiry=ev.eventDate.slice(0,10);it.error=""}else it.error="Registry doesn’t publish an expiry date. Enter it by hand."})
+    })
+  }).catch(function(){it.error="Lookup blocked or failed. Enter the date by hand."}).then(function(){it.checked=Date.now()})}
+function runLookups(list){
+  list=list.filter(function(x){return x.type==="domain"&&x.domain&&!x.manual});
+  if(!list.length){return}
+  var total=list.length,done=0,i=0;busy++;
+  setMsg("Looking up "+total+" domain"+(total>1?"s":"")+"…");
+  function next(){
+    if(i>=list.length)return Promise.resolve();
+    var it=list[i++];
+    return lookup(it).then(function(){done++;setMsg("Looked up "+done+" of "+total+"…");if(done%5===0){save();render()}}).then(next)}
+  Promise.all([next(),next(),next(),next()]).then(function(){
+    busy--;save();render();
+    var failed=list.filter(function(x){return !x.expiry}).length;
+    setMsg("Done. "+(failed?failed+" without a date — enter those by hand.":"All dates found."))})}
+function setMsg(t){$("msg").textContent=t}
+
+/* ---------- render ---------- */
+function render(){
+  var counts={all:items.length};ORDER.forEach(function(s){counts[s]=0});
+  items.forEach(function(it){counts[statusOf(daysLeft(it))]++});
+  var needsAttention=counts.expired+counts.critical+counts.soon;
+  var chips=[["all","All"],["attention","Needs action"],["expired","Expired"],["warning","Within 60 days"],["unknown","No date"]];
+  $("counts").innerHTML=chips.map(function(c){
+    var n=c[0]==="attention"?needsAttention:(c[0]==="warning"?counts.critical+counts.soon+counts.warning+counts.expired:counts[c[0]]);
+    var col={attention:"var(--critical)",expired:"var(--expired)",warning:"var(--warning)",unknown:"var(--unknown)",all:"var(--muted)"}[c[0]];
+    return '<button class="chip" data-f="'+c[0]+'" aria-pressed="'+(filter===c[0])+'"><i style="--c:'+col+'"></i><b>'+n+'</b>'+c[1]+'</button>'}).join("");
+  var q=$("q").value.trim().toLowerCase();
+  var list=items.map(function(it){var d=daysLeft(it);return{it:it,d:d,s:statusOf(d)}}).filter(function(x){
+    if(filter==="attention"&&["expired","critical","soon"].indexOf(x.s)<0)return false;
+    if(filter==="warning"&&["expired","critical","soon","warning"].indexOf(x.s)<0)return false;
+    if((filter==="expired"||filter==="unknown")&&x.s!==filter)return false;
+    if(q&&(x.it.name+" "+x.it.domain+" "+x.it.client).toLowerCase().indexOf(q)<0)return false;
+    return true});
+  list.sort(function(a,b){if(a.d===null&&b.d===null)return 0;if(a.d===null)return 1;if(b.d===null)return -1;return a.d-b.d});
+  if(!list.length){$("rows").innerHTML='<tr><td colspan="6" class="empty">'+(items.length?"Nothing matches this filter.":"No domains yet. Open “Add or import” and paste your list.")+'</td></tr>';return}
+  $("rows").innerHTML=list.map(function(x){
+    var it=x.it,pct=x.d===null?0:x.d<0?100:Math.max(2,Math.min(100,x.d/365*100));
+    var src=it.manual?"Entered by hand":(it.expiry?"From registry":"");
+    var note=it.manual||it.expiry?"":(it.error||(it.type==="site"?"Enter the renewal date":""));
+    return '<tr data-id="'+it.id+'" class="s-'+x.s+'">'
+    +'<td class="st"><b>'+(x.d===null?"–":x.d<0?"−"+Math.abs(x.d):x.d)+'</b><span>'+(x.d===null?"No date":x.d<0?"days overdue":"days left")+' · '+LABEL[x.s].replace(/^.*?(Expired|Within \d+ days|More than 60 days|No date).*$/,"$1")+'</span></td>'
+    +'<td><div class="nm">'+esc(it.name)+'</div><div class="sub">'+esc(it.type==="site"?"Website plan":"Domain")+(it.domain&&it.domain!==it.name?" · "+esc(it.domain):"")+'</div></td>'
+    +'<td>'+esc(it.client)+'</td>'
+    +'<td><input type="date" value="'+esc(expiryOf(it))+'" aria-label="Expiry date for '+esc(it.name)+'">'
+    +(src||note?'<div class="note">'+esc(src&&!note?src:note)+'</div>':"")+'</td>'
+    +'<td class="runway"><div class="track'+(x.d!==null&&x.d<0?" exp":"")+'"><div style="width:'+pct+'%"></div></div><div class="scale"><span>Now</span><span>6 mo</span><span>12 mo</span></div></td>'
+    +'<td><button class="del" aria-label="Remove '+esc(it.name)+'">×</button></td></tr>'}).join("")}
+
+/* ---------- events ---------- */
+$("counts").addEventListener("click",function(e){var b=e.target.closest("[data-f]");if(!b)return;filter=filter===b.dataset.f?"all":b.dataset.f;render()});
+$("q").addEventListener("input",render);
+$("add").addEventListener("click",function(){
+  var t=$("paste").value;if(!t.trim())return;var before=items.length;importText(t);$("paste").value="";
+  runLookups(items.slice(before))});
+$("file").addEventListener("click",function(){$("fileinput").click()});
+$("fileinput").addEventListener("change",function(e){
+  var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){var before=items.length;importText(String(r.result));runLookups(items.slice(before));e.target.value=""};r.readAsText(f)});
+$("refresh").addEventListener("click",function(){
+  if(busy)return;items.forEach(function(it){if(!it.manual){it.error=""}});runLookups(items.slice())});
+$("export").addEventListener("click",function(){
+  var q=function(s){s=String(s==null?"":s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  var out=["name,type,domain,renewal_date,client,notes"].concat(items.map(function(it){
+    return [it.name,it.type,it.domain,it.manual,it.client,it.notes].map(q).join(",")})).join("\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/csv"}));a.download="expiry-watch.csv";a.click();URL.revokeObjectURL(a.href)});
+$("rows").addEventListener("change",function(e){
+  var tr=e.target.closest("tr");if(!tr||e.target.type!=="date")return;
+  var it=items.filter(function(x){return x.id===tr.dataset.id})[0];if(!it)return;
+  it.manual=e.target.value;save();render();
+  if(!it.manual&&it.type==="domain"&&!it.expiry)runLookups([it])});
+$("rows").addEventListener("click",function(e){
+  var b=e.target.closest(".del");if(!b)return;var id=b.closest("tr").dataset.id;
+  items=items.filter(function(x){return x.id!==id});save();render()});
+
+load();render();
+if(!items.length)$("addbox").open=true;
+runLookups(items.filter(function(it){return it.type==="domain"&&!it.manual&&(!it.checked||(it.expiry&&Date.now()-it.checked>STALE_MS))}));
+})();
+</script>
+</body>
+</html>
